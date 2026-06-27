@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Market-Making Under Live Conditions — Zilin Xiang</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <a class="site-name" href="../index.html">zilin xiang</a>
+      <nav>
+        <a href="../index.html">home</a>
+        <a href="../index.html#writing">writing</a>
+        <a href="../index.html#about">about</a>
+      </nav>
+    </header>
+
+    <article>
+      <div class="article-header">
+        <span class="article-date">April 2026 · UChicago Trading Competition</span>
+        <h1>Market-Making Under Live Conditions: ETF Arb, Put-Call Parity, and Fair Value</h1>
+        <p class="tagline">
+          What actually happens when you run a market-making algorithm against
+          150+ competitors in live exchange rounds — strategies, blowups, and lessons.
+        </p>
+        <div class="tags">
+          <span class="tag tag-sky">⚡ derivatives</span>
+          <span class="tag tag-sky">market microstructure</span>
+          <span class="tag tag-sky">options</span>
+          <span class="tag tag-code">🐍 python</span>
+        </div>
+      </div>
+
+      <div class="article-body">
+
+        <blockquote>
+          This post is in progress. The outline below captures the structure;
+          full content coming soon.
+        </blockquote>
+
+        <h2>The setup</h2>
+        <p>
+          The UChicago Trading Competition ran live exchange rounds where teams
+          competed to trade equities, ETFs, and options simultaneously on a
+          proprietary matching engine. Unlike a backtest, you're adapting in real time
+          to adversarial order flow from 150+ competitors.
+        </p>
+
+        <h2>Fair value estimation</h2>
+        <p>
+          [Coming soon — how to estimate fair value in real time, what signals
+          you can use, how the estimate degrades under order flow pressure]
+        </p>
+
+        <h2>ETF arbitrage</h2>
+        <p>
+          [Coming soon — creation/redemption mechanic, how to exploit
+          ETF-to-NAV dislocations in a live setting, execution constraints]
+        </p>
+
+        <h2>Put-call parity enforcement</h2>
+        <p>
+          [Coming soon — when put-call parity breaks and how to trade it,
+          financing cost adjustments, early exercise risk for American options]
+        </p>
+
+        <h2>What blew up</h2>
+        <p>
+          [Coming soon — the failure modes I hit in live rounds that didn't
+          show up in preparation, adverse selection, inventory blowouts]
+        </p>
+
+        <h2>What I'd build differently</h2>
+        <p>
+          [Coming soon]
+        </p>
+
+      </div>
+    </article>
+
+    <footer>
+      <span><a href="../index.html">← Back to home</a></span>
+      <span>Zilin Xiang · zilinx@uchicago.edu</span>
+    </footer>
+  </div>
+</body>
+</html>

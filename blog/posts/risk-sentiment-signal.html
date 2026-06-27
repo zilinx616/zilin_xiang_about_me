@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Designing a Risk Sentiment Signal — Zilin Xiang</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <a class="site-name" href="../index.html">zilin xiang</a>
+      <nav>
+        <a href="../index.html">home</a>
+        <a href="../index.html#writing">writing</a>
+        <a href="../index.html#about">about</a>
+      </nav>
+    </header>
+
+    <article>
+      <div class="article-header">
+        <span class="article-date">Summer 2025 · Huatai Securities, Shanghai</span>
+        <h1>Designing a Risk Sentiment Signal: Turbulence, Skew, and CFTC Positioning</h1>
+        <p class="tagline">
+          How combining financial turbulence, risk reversal skew, and CFTC positioning
+          data generates entry/exit signals — and why each component earns its place.
+        </p>
+        <div class="tags">
+          <span class="tag tag-forest">📡 signals</span>
+          <span class="tag tag-earth">macro</span>
+          <span class="tag tag-sky">S&amp;P 500</span>
+          <span class="tag tag-code">🐍 python</span>
+        </div>
+      </div>
+
+      <div class="article-body">
+
+        <blockquote>
+          This post is in progress. The outline below captures the structure;
+          full content coming soon.
+        </blockquote>
+
+        <p style="font-size:0.85rem; color:#6b7f69; background:#f6f8f3; border:1px solid #dde8d8; border-radius:6px; padding:0.85rem 1rem; margin-bottom:1.5rem;">
+          <strong>A note on disclosure:</strong> The work described here was conducted
+          as an independent research and practice exercise during my internship at Huatai
+          Securities. It was not part of the firm's proprietary trading strategy or live
+          portfolio — I built these signals to learn and experiment, using publicly available
+          data sources (financial turbulence indices, options markets, CFTC reports).
+          Nothing shared here reflects or reveals any confidential company methodology
+          or client information.
+        </p>
+
+        <h2>Why build a composite signal</h2>
+        <p>
+          Any single risk sentiment measure has failure modes. Financial turbulence
+          lags; options skew is forward-looking but noisy; CFTC positioning reflects
+          institutional sentiment but updates slowly. The question is whether combining
+          them into a composite actually adds information, or just mixes noise.
+        </p>
+
+        <h2>Financial turbulence</h2>
+        <p>
+          [Coming soon — Mahalanobis-distance-based measure, how it captures unusual
+          cross-asset co-movement, historical behavior in stress episodes]
+        </p>
+
+        <h2>Internal dispersion</h2>
+        <p>
+          [Coming soon — cross-sectional return dispersion as a stress signal,
+          relationship to turbulence]
+        </p>
+
+        <h2>Risk reversal skew</h2>
+        <p>
+          [Coming soon — what skew measures, how it encodes tail hedging demand,
+          lead/lag relationship to realized vol]
+        </p>
+
+        <h2>CFTC positioning data</h2>
+        <p>
+          [Coming soon — what the COT report captures, how to clean and use it,
+          contrarian vs. momentum interpretation]
+        </p>
+
+        <h2>Combining the signals</h2>
+        <p>
+          [Coming soon — weighting methodology, threshold logic for entry/exit,
+          out-of-sample validation]
+        </p>
+
+        <h2>Honest limitations</h2>
+        <p>
+          [Coming soon]
+        </p>
+
+      </div>
+    </article>
+
+    <footer>
+      <span><a href="../index.html">← Back to home</a></span>
+      <span>Zilin Xiang · zilinx@uchicago.edu</span>
+    </footer>
+  </div>
+</body>
+</html>

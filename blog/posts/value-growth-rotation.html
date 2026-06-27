@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Building a Value-Growth Rotation Model — Zilin Xiang</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <a class="site-name" href="../index.html">zilin xiang</a>
+      <nav>
+        <a href="../index.html">home</a>
+        <a href="../index.html#writing">writing</a>
+        <a href="../index.html#about">about</a>
+      </nav>
+    </header>
+
+    <article>
+      <div class="article-header">
+        <span class="article-date">Summer 2025 · Huatai Securities FOF Desk, Shanghai</span>
+        <h1>Building a Value-Growth Rotation Model from Macro Signals</h1>
+        <p class="tagline">
+          A walkthrough of the ML pipeline I built to forecast monthly Russell 1000 Value vs. Growth
+          outperformance — feature engineering, PCA, Elastic Net, Random Forest, rolling backtests,
+          and what a 62% hit rate actually means.
+        </p>
+        <div class="tags">
+          <span class="tag tag-forest">📊 quant</span>
+          <span class="tag tag-forest">factor models</span>
+          <span class="tag tag-earth">tactical allocation</span>
+          <span class="tag tag-code">🐍 python</span>
+        </div>
+      </div>
+
+      <div class="article-body">
+
+        <p style="font-size:0.85rem; color:#6b7f69; background:#f6f8f3; border:1px solid #dde8d8; border-radius:6px; padding:0.85rem 1rem; margin-bottom:1.5rem;">
+          <strong>A note on disclosure:</strong> This work was conducted as an independent
+          research and practice exercise during my internship at Huatai Securities. It was
+          not part of the firm's proprietary trading strategy or live portfolio — I built
+          these models to learn and experiment, using publicly available data (Bloomberg
+          terminals for market data, public macro releases, CFTC reports). Nothing here
+          reflects or reveals any confidential company methodology or client information.
+        </p>
+
+        <h2>The problem</h2>
+
+        <p>
+          The task sounds deceptively simple: each month, predict whether the
+          <a href="https://www.ftserussell.com/products/indices/russell-us" target="_blank">Russell 1000 Value</a>
+          index will outperform the Russell 1000 Growth index over the next month.
+          Binary classification. y = 1 if (R<sub>Value</sub> − R<sub>Growth</sub>) &gt; 0, else y = 0.
+        </p>
+
+        <p>
+          But the problem has a structural difficulty that makes it genuinely hard. Value and
+          Growth are not pure alpha opportunities — they're <em>risk premia</em>. Buy-and-hold
+          Value vs. Growth over long horizons delivers near-zero risk-adjusted returns, because
+          their outperformance is compensation for macroeconomic exposure: inflation risk,
+          interest rate duration, credit cycles. Predicting which one wins next month is really
+          predicting which macro regime we're entering — and regimes don't have clean labels or
+          consistent lead times. There's no free lunch here; the model has to earn its edge.
+        </p>
+
+        <h2>Feature engineering: what signals tell you which regime you're in</h2>
+
+        <p>
+          I started with the economic intuition and worked backwards to data. The key insight
+          is that Value stocks are short-duration assets (cash flows concentrated in the near
+          term) while Growth stocks are long-duration (cash flows far out). This means:
+        </p>
+
+        <p>
+          Rising inflation or rates compress Growth more than Value, because long-duration
+          cash flows are discounted more heavily. Commodity backwardation (tight supply, near
+          prices above futures) signals inflationary pressure, which benefits Value. High
+          financial turbulence historically favors Value — investors flee to tangible cash flows
+          when correlation structures break down.
+        </p>
+
+        <p>
+          That framing produced five feature buckets:
+        </p>
+
+        <p>
+          <strong>Macro indicators</strong> — 10Y Treasury yield, ISM Manufacturing PMI,
+          nonfarm payrolls YoY, CPI momentum (PCE core MoM), Citi Economic Surprise Index.
+          These capture the growth/inflation regime directly.
+        </p>
+
+        <p>
+          <strong>Credit and financial conditions</strong> — US IG OAS, US HY OAS,
+          LIBOR-OIS spread, and the NFCI (National Financial Conditions Index) split into
+          risk, credit, and leverage sub-components. Credit spreads widen under stress and
+          tend to lead equity factor rotation.
+        </p>
+
+        <p>
+          <strong>Equity dispersion and turbulence</strong> — more on this below, but
+          the short version: I ran sector returns through a market regression, took the
+          residuals, and used PCA to extract turbulence (PC1) and cross-sectional
+          dispersion (PC2).
+        </p>
+
+        <p>
+          <strong>Commodity curves</strong> — slope of the Brent, gold, and natural gas
+          forward curves (3-month minus spot), plus 6-month spot price change. Contango
+          vs. backwardation is a direct read on supply/demand conditions and inflation expectations.
+        </p>
+
+        <p>
+          <strong>Risk sentiment and positioning</strong> — USD/JPY 25-delta risk reversal
+          (encodes tail hedging demand), Goldman Financial Stress Index, EM currency index,
+          USD TWI, MOVE index (bond vol), VIX. These capture the market's real-time
+          risk appetite beyond what macro data shows.
+        </p>
+
+        <p>
+          I also included 5-year Treasury auction demand (bid-to-cover ratios) and the
+          30-year swap spread change as proxies for structural fixed income demand — variables
+          that aren't in most factor timing models but carry information about institutional
+          positioning.
+        </p>
+
+        <h2>PCA for turbulence and dispersion</h2>
+
+        <p>
+          The equity dispersion feature needed careful construction. The naive approach —
+          just taking cross-sectional return variance across sectors — conflates two different
+          signals: <em>market-wide stress</em> (everything moves together, but unusually) and
+          <em>rotation</em> (sectors diverge, but not because of stress). These have opposite
+          implications for Value/Growth timing.
+        </p>
+
+        <p>
+          To separate them, I ran a rolling regression of each S&P 500 sector's monthly
+          return against the market (SPX), took the residuals, and then applied PCA across
+          those residuals. The first principal component (PC1) captured correlated residual
+          spikes across sectors — the signature of market turbulence or regime shifts. The
+          second principal component (PC2) captured divergence in residuals — cross-sectional
+          dispersion, where some sectors behave very differently from others.
+        </p>
+
+        <p>
+          PCA mathematically solves for the weight vectors that maximize explained variance
+          in the residual covariance matrix. PC1 has the largest eigenvalue (most variance
+          captured), and each subsequent PC is orthogonal to all previous ones. The key
+          reason to use PCA here rather than raw sector residuals is dimensionality: with
+          10 sector residuals, you'd have 10 correlated features. PCA compresses this to
+          two interpretable dimensions while discarding noise.
+        </p>
+
+        <p>
+          One important step before running PCA: I standardized all features to zero mean
+          and unit variance. Without this, sectors with higher return volatility (e.g., Energy)
+          would dominate the first PC regardless of economic relevance, just because of scale.
+        </p>
+
+        <h2>Feature selection: why Elastic Net, not Lasso or Ridge</h2>
+
+        <p>
+          After constructing all features, I had roughly 30 candidate predictors — a number
+          that creates overfitting risk in a 60-month rolling window. The standard approach
+          is L1 (Lasso) regularization for feature selection. But macro datasets have a
+          specific problem: many features are highly correlated. CPI momentum, NFP, and PMI
+          all track the growth/inflation cycle and tend to move together.
+        </p>
+
+        <p>
+          When predictors are correlated, Lasso behaves arbitrarily — it picks one and
+          zeroes out the others, but the choice is unstable across samples. Ridge (L2)
+          keeps all features but doesn't enforce sparsity, so the selected feature set is
+          unclear. Elastic Net combines both penalties: it encourages group selection (keeping
+          correlated predictors together at similar coefficient magnitudes) while still
+          zeroing out truly irrelevant features.
+        </p>
+
+        <p>
+          In practice, the Elastic Net-selected top features were: NFP YoY, 5-year Treasury
+          demand, US IG OAS, EM currency index, PC2 (sector dispersion), 10Y yield, gold
+          curve slope, PC2 change, 30Y swap spread change (3M MA), natural gas curve, VIX,
+          USD index, CPI momentum, and ISM PMI. Macro surprise and growth momentum
+          dominated; turbulence (PC1) was less important than dispersion (PC2), which makes
+          economic sense — cross-sectional divergence is a better predictor of rotation than
+          correlated stress.
+        </p>
+
+        <h2>Rolling window backtest: avoiding look-ahead bias</h2>
+
+        <p>
+          The backtesting setup matters as much as the model. I used a 60-month rolling
+          training window: for each month <em>t</em>, train on months <em>t−60</em> to
+          <em>t−1</em>, then predict month <em>t</em>. This replicates the information set
+          that would have been available in real time.
+        </p>
+
+        <p>
+          Look-ahead bias can creep in at multiple points, not just data alignment. Scaling,
+          PCA transformation, and model fitting all have to happen <em>inside</em> each
+          rolling window — using only past data. If you fit the StandardScaler on the full
+          dataset before the loop, you've leaked future variance into the past. I wrapped
+          the full pipeline (scaler → PCA → model) inside a <code>sklearn.Pipeline</code>
+          so each window gets a fresh fit.
+        </p>
+
+        <p>
+          Macro variables also have publication lags. CPI releases roughly three weeks after
+          month-end; NFP releases the first Friday of the following month. I aligned features
+          to their release dates rather than the reference period, which meant some features
+          were effectively lagged two months even though they showed as "monthly."
+        </p>
+
+        <h2>Why Random Forest outperformed logistic regression</h2>
+
+        <p>
+          The logistic regression baseline with Elastic Net did reasonably well — AUC above
+          0.55 — but the Random Forest improved on it meaningfully. The reason is nonlinearity.
+          The relationship between, say, the gold forward curve slope and Value/Growth
+          outperformance isn't linear: there's a threshold effect where backwardation beyond
+          a certain level has a different implication than mild backwardation, and the
+          direction flips in different rate regimes.
+        </p>
+
+        <p>
+          Random Forest captures this through recursive splitting — it can represent
+          "if gold curve &lt; −0.02 AND 10Y yield rising AND VIX &gt; 20, predict Value"
+          without being told that interaction exists. Each tree in the forest is trained on a
+          bootstrap sample with a random subset of features, which decorrelates the trees.
+          The ensemble variance is approximately proportional to ρ + (1−ρ)/n, where ρ is the
+          tree correlation — so more trees with lower correlation drives variance down.
+        </p>
+
+        <p>
+          I also handled class imbalance with SMOTE (Synthetic Minority Oversampling Technique).
+          In the training data, Value and Growth don't split perfectly 50/50, and a naive
+          model would learn to always predict the majority class. SMOTE generates synthetic
+          minority-class samples by interpolating between nearest neighbors in feature space.
+          Critically, SMOTE was applied <em>inside</em> each rolling window to the training
+          set only — applying it to the full dataset first would contaminate future
+          information into the training distribution.
+        </p>
+
+        <h2>What the 62% hit rate actually means</h2>
+
+        <p>
+          A 62% hit rate sounds modest, but it needs context. The null hypothesis is 50%
+          (random guessing). With 120 months of out-of-sample predictions, the number of
+          correct calls follows a Binomial(120, 0.5) distribution under the null. A 62%
+          rate corresponds to 74 correct calls out of 120 — about 2.5 standard deviations
+          above the expected 60, with a p-value below 0.01. Statistically, the model is
+          doing something real.
+        </p>
+
+        <p>
+          The more important benchmark is whether it beats a simple macro heuristic. A
+          naive rule like "predict Value when 10Y yield is rising" gets somewhere around
+          54–56% in the same sample. The additional signal comes from the multi-dimensional
+          feature space and the nonlinear interactions the Random Forest can exploit.
+        </p>
+
+        <p>
+          That said, honest caveats: the rolling 60-month window means the model adapts
+          to recent regimes, which helps in stable periods but can lag badly at true
+          structural breaks (2008, 2020). The test period also spans a low-rate bull market
+          in Growth followed by the 2022 rate shock — two very different regimes. A 62%
+          hit rate that's consistent across both is more meaningful than one that's 70% in
+          one regime and 54% in the other.
+        </p>
+
+        <h2>SHAP analysis: which features mattered and why</h2>
+
+        <p>
+          SHAP (SHapley Additive exPlanations) attributes each prediction's outcome to
+          individual features using Shapley values from cooperative game theory. For tree
+          ensembles, TreeSHAP computes these efficiently without the exponential-time
+          brute-force averaging.
+        </p>
+
+        <p>
+          The top SHAP contributors were: inflation momentum (CPI/PCE), commodity term
+          structures (gold and gas curve slopes), EM currency stress, and 5-year Treasury
+          demand. This matches the economic story: the model is primarily timing the
+          inflation/rates regime, using commodity curves as forward-looking inflation proxies
+          and auction demand as an institutional positioning signal.
+        </p>
+
+        <p>
+          Sector dispersion (PC2) and its rate of change were consistently in the top features,
+          while market turbulence (PC1) was less predictive than I expected — suggesting that
+          it's the <em>divergence</em> of sectors, not the market-wide stress level, that
+          carries information about style factor rotation.
+        </p>
+
+        <h2>What I'd do differently</h2>
+
+        <p>
+          The biggest limitation is regime-blindness at the model level. The rolling window
+          adapts slowly; a Hidden Markov Model or explicit regime-switching framework would
+          let the model know which macro regime it's currently in and condition the feature
+          weights accordingly. A model that knows "we're in a high-inflation regime" would
+          weight commodity curves more heavily — something a flat Random Forest across all
+          regimes can't do.
+        </p>
+
+        <p>
+          Second, I'd invest more in alternative data: satellite-based commodity inventory
+          estimates, shipping rates, real-time CPI trackers like Truflation. The macro
+          release lag problem doesn't disappear with better engineering — but real-time
+          proxies reduce it.
+        </p>
+
+        <p>
+          Third, the target variable (binary outperform/underperform) discards magnitude.
+          A month where Value outperforms by 0.01% is treated identically to one where it
+          outperforms by 5%. A regression target or an ordinal ranking would let the model
+          express conviction in proportion to predicted spread size.
+        </p>
+
+      </div>
+    </article>
+
+    <footer>
+      <span><a href="../index.html">← Back to home</a></span>
+      <span>Zilin Xiang · zilinx@uchicago.edu</span>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# GitHub Pages config
+# This tells GitHub Pages to serve the files as plain HTML
+# without Jekyll processing (faster, simpler)
+exclude:
+  - README.md
